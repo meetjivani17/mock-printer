@@ -3,7 +3,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
-    { "source": "/printer/:name", "destination": "/printer.html" },
+    { "source": "/printer/:name", "destination": "/printer" },
     { "source": "/iot/:name", "destination": "/api/iot-module?printer=:name" },
     { "source": "/hw_drivers/action", "destination": "/api/iot?route=action" },
     { "source": "/iot_drivers/action", "destination": "/api/iot?route=action" },
