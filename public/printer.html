@@ -28,13 +28,6 @@
             </div>
         </header>
 
-        <div class="banner" id="storage-banner" hidden>
-            <div class="container">
-                No shared storage is configured: on Vercel, receipts posted by the POS may not show up here.
-                Connect an Upstash Redis store to the project (see README).
-            </div>
-        </div>
-
         <main class="container layout">
             <aside class="sidebar">
                 <section class="card">
@@ -48,7 +41,7 @@
                     </p>
                     <div class="label">IoT box address</div>
                     <div class="copy"><code id="iot-address"></code><button class="btn btn-sm" data-copy="iot-address" type="button">Copy</button></div>
-                    <p class="small muted">Needs a wildcard domain on the deployment. Install the module below to register the fake IoT box and printer.</p>
+                    <p class="small muted">Install the module below to register the fake IoT box and printer with this address.</p>
                     <a class="btn" id="iot-download" href="#" download>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16" /></svg>
                         Download IoT module

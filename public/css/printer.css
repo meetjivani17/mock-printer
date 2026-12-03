@@ -25,14 +25,6 @@
     }
 }
 
-.banner {
-    background: var(--warn-soft);
-    color: var(--warn);
-    font-size: 14px;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--border);
-}
-
 .card-head {
     display: flex;
     align-items: center;

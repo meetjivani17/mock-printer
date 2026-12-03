@@ -1,7 +1,7 @@
 import { renderEpos } from "./epos-render.js";
 
 const name = decodeURIComponent(location.pathname.split("/").filter(Boolean).pop() || "");
-const api = (query = "") => `/api/printer?name=${encodeURIComponent(name)}${query}`;
+const api = (query = "") => `/api/main?op=printer&name=${encodeURIComponent(name)}${query}`;
 const $ = (id) => document.getElementById(id);
 
 const TOGGLES = [
@@ -35,10 +35,12 @@ const STATUS_LABELS = {
 
 let state = null;
 let seq = 0;
+let instance = null; // server instance holding the in-memory state
 let jobs = [];
-let pollTimer = null;
 let pollFailures = 0;
 let firstLoad = true;
+let pollController = null;
+let pollGeneration = 0;
 
 /* ---------- helpers ---------- */
 
@@ -205,6 +207,7 @@ async function updateState(patch) {
         state = data.state;
         renderState();
         if ("paperWidth" in patch || paperChanged) rerenderAll();
+        if (data.instance !== instance) poll();
     } catch {
         toast("Could not update the printer status", true);
         poll();
@@ -256,7 +259,7 @@ function jobImageElement(job, rendered) {
 
 function renderJob(job) {
     const node = $("job-template").content.firstElementChild.cloneNode(true);
-    node.dataset.id = job.id;
+    node.dataset.id = job.uid;
     const rendered = job.kind === "epos" ? renderEpos(job.xml || "", { paperWidth: state?.paperWidth }) : null;
 
     node.querySelector(".kind").textContent = job.kind === "iot" ? "IoT" : "ePOS";
@@ -360,9 +363,11 @@ async function toPngBlob(visual) {
 
 function addJobs(newJobs, animate) {
     // Jobs arrive newest first.
-    const fresh = newJobs.filter((job) => !jobs.some((j) => j.id === job.id));
+    const fresh = newJobs
+        .map((job) => ({ ...job, uid: `${instance}:${job.id}` }))
+        .filter((job) => !jobs.some((j) => j.uid === job.uid));
     if (!fresh.length) return;
-    jobs = [...fresh, ...jobs].sort((a, b) => b.id - a.id).slice(0, 30);
+    jobs = [...fresh, ...jobs].sort((a, b) => b.at.localeCompare(a.at) || b.id - a.id).slice(0, 30);
     const feed = $("feed");
     for (const job of [...fresh].reverse()) {
         const node = renderJob(job);
@@ -388,38 +393,64 @@ function rerenderAll() {
 
 /* ---------- polling ---------- */
 
-async function poll() {
-    clearTimeout(pollTimer);
-    try {
-        const res = await fetch(api(`&after=${seq}`), { cache: "no-store" });
-        if (!res.ok) throw new Error(res.statusText);
-        const data = await res.json();
-        if (data.seq < seq) {
-            // History was reset on the server.
-            jobs = [];
-            $("feed").replaceChildren();
-        }
-        const paperChanged = state && data.state.paperWidth !== state.paperWidth;
-        state = data.state;
-        pollFailures = 0;
-        if (data.seq !== seq || firstLoad) {
-            addJobs(data.jobs, !firstLoad);
-            seq = data.seq;
-        }
-        if (paperChanged) rerenderAll();
-        $("storage-banner").hidden = data.storage !== "memory" || /^(localhost|127\.)/.test(location.hostname);
-        firstLoad = false;
-    } catch {
-        pollFailures++;
-    }
-    renderState();
-    const delay = document.hidden ? 15000 : pollFailures ? Math.min(15000, 2000 * pollFailures) : 2000;
-    pollTimer = setTimeout(poll, delay);
+/**
+ * Long-poll: the server holds the request until a job arrives or the status
+ * changes. There is no database, so if Vercel moves us to a fresh instance
+ * (new `instance` id), its memory is empty: re-send the printer status the
+ * user had set, and keep the receipts already shown on this page.
+ */
+function poll() {
+    pollController?.abort();
+    pollController = new AbortController();
+    pollOnce(++pollGeneration, pollController.signal);
 }
 
-document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) poll();
-});
+async function pollOnce(generation, signal) {
+    let wait = 0;
+    try {
+        const query = instance ? `&after=${seq}&instance=${instance}&wait=1` : "";
+        const res = await fetch(api(query), { cache: "no-store", signal });
+        if (!res.ok) throw new Error(res.statusText);
+        const data = await res.json();
+        if (generation !== pollGeneration) return;
+        if (instance && data.instance !== instance && state) {
+            await restoreState(data.state);
+            data.state = state;
+        }
+        const paperChanged = state && data.state.paperWidth !== state.paperWidth;
+        instance = data.instance;
+        state = data.state;
+        pollFailures = 0;
+        addJobs(data.jobs, !firstLoad);
+        seq = data.seq;
+        if (paperChanged) rerenderAll();
+        firstLoad = false;
+    } catch (error) {
+        if (error.name === "AbortError" || generation !== pollGeneration) return;
+        pollFailures++;
+        wait = Math.min(15000, 1000 * 2 ** pollFailures);
+    }
+    renderState();
+    if (generation === pollGeneration) {
+        setTimeout(() => generation === pollGeneration && pollOnce(generation, signal), wait);
+    }
+}
+
+/** Re-send the status set on this page to a fresh server instance. */
+async function restoreState(serverState) {
+    const changed = Object.keys(serverState).some(
+        (key) => !["status", "code"].includes(key) && serverState[key] !== state[key]
+    );
+    if (!changed) return;
+    try {
+        const res = await fetch(api(), {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(state),
+        });
+        if (res.ok) state = (await res.json()).state;
+    } catch {}
+}
 
 /* ---------- test print ---------- */
 
@@ -497,7 +528,7 @@ function init() {
     document.title = `${name} · POS Printer`;
     $("printer-title").textContent = name;
     $("epos-address").textContent = `${location.host}/${name}`;
-    $("iot-address").textContent = `${name}.${location.host}`;
+    $("iot-address").textContent = `${location.host}?printer=${name}`;
     $("iot-download").href = `/iot/${encodeURIComponent(name)}`;
 
     for (const button of document.querySelectorAll("[data-copy]")) {
@@ -522,7 +553,7 @@ function init() {
     $("test-print").addEventListener("click", testPrint);
     $("clear").addEventListener("click", async () => {
         if (!jobs.length || !confirm("Clear the print history of this printer?")) return;
-        await fetch(api(), { method: "DELETE" });
+        await fetch(api(), { method: "DELETE" }).catch(() => {});
         jobs = [];
         $("feed").replaceChildren();
         $("empty").hidden = false;

@@ -1,13 +1,17 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "fluid": true,
   "cleanUrls": true,
   "trailingSlash": false,
+  "functions": {
+    "api/main.js": { "maxDuration": 60 }
+  },
   "rewrites": [
     { "source": "/printer/:name", "destination": "/printer" },
-    { "source": "/iot/:name", "destination": "/api/iot-module?printer=:name" },
-    { "source": "/hw_drivers/action", "destination": "/api/iot?route=action" },
-    { "source": "/iot_drivers/action", "destination": "/api/iot?route=action" },
-    { "source": "/hw_proxy/hello", "destination": "/api/iot?route=hello" },
-    { "source": "/:name/cgi-bin/epos/service.cgi", "destination": "/api/epos?printer=:name" }
+    { "source": "/iot/:name", "destination": "/api/main?op=iot-module&printer=:name" },
+    { "source": "/hw_drivers/action", "destination": "/api/main?op=iot&route=action" },
+    { "source": "/iot_drivers/action", "destination": "/api/main?op=iot&route=action" },
+    { "source": "/hw_proxy/hello", "destination": "/api/main?op=iot&route=hello" },
+    { "source": "/:name/cgi-bin/epos/service.cgi", "destination": "/api/main?op=epos&printer=:name" }
   ]
 }
