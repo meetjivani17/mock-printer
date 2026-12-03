@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>POS Printers</title>
+        <meta name="description" content="Virtual Epson ePOS and IoT receipt printers for testing Odoo Point of Sale." />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="stylesheet" href="/css/app.css" />
+        <style>
+            .hero {
+                padding: 56px 0 28px;
+                text-align: center;
+            }
+            .hero h1 {
+                margin: 0 0 10px;
+                font-size: clamp(28px, 5vw, 42px);
+                letter-spacing: -0.02em;
+            }
+            .hero p {
+                margin: 0 auto;
+                max-width: 560px;
+                color: var(--muted);
+                font-size: 16px;
+            }
+            .create {
+                max-width: 620px;
+                margin: 28px auto 0;
+            }
+            .create form {
+                display: flex;
+                gap: 10px;
+            }
+            .create .hint {
+                margin: 8px 2px 0;
+                font-size: 13px;
+                color: var(--muted);
+            }
+            .create .hint.err {
+                color: var(--err);
+            }
+            .printers {
+                max-width: 620px;
+                margin: 20px auto 0;
+                padding: 0;
+                list-style: none;
+                display: grid;
+                gap: 8px;
+            }
+            .printers li {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                padding: 12px 12px 12px 16px;
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                transition: border-color 0.15s, transform 0.15s;
+            }
+            .printers li:hover {
+                border-color: var(--primary);
+            }
+            .printers a {
+                flex: 1;
+                min-width: 0;
+                color: var(--text);
+                font-weight: 600;
+                text-decoration: none;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .printers a::after {
+                content: " \2192";
+                color: var(--muted);
+            }
+            .printers .icon {
+                width: 34px;
+                height: 34px;
+                display: grid;
+                place-items: center;
+                border-radius: 9px;
+                background: var(--primary-soft);
+                color: var(--primary);
+                flex-shrink: 0;
+            }
+            .features {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+                gap: 14px;
+                margin: 48px 0;
+            }
+            .features h3 {
+                margin: 0 0 6px;
+                font-size: 16px;
+            }
+            .features p {
+                margin: 0;
+                color: var(--muted);
+                font-size: 14px;
+            }
+            @media (max-width: 520px) {
+                .create form {
+                    flex-direction: column;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <header class="topbar">
+            <div class="container">
+                <a class="brand" href="/">
+                    <svg viewBox="0 0 50 50" aria-hidden="true">
+                        <path d="M9.5 8 6 36h6.019a6.5 6.5 0 0 0 12.962 0H25a6 6 0 0 0 12 0h.019a6.5 6.5 0 0 0 12.962 0H50v-1l-.045-.273a6.231 6.231 0 0 0-.058-.386l-.023-.118-.02-.1-3.797-22.78A4 4 0 0 0 42.112 8H9.5Z" fill="#985184" />
+                        <path d="m14 8-2 28a6 6 0 0 1-12 0v-1l3.494-23.586A4 4 0 0 1 7.451 8H14Zm21 0 2 28a6 6 0 0 1-12 0V8h10Z" fill="#FBB945" />
+                        <path d="M12 36a6 6 0 1 1-12 0h12Zm25 0a6 6 0 0 1-12 0h12Z" fill="#F78613" />
+                        <path d="M12.02 36a6.5 6.5 0 0 0 12.961 0H12.02Zm25 0a6.5 6.5 0 0 0 12.961 0H37.02Z" fill="#712258" />
+                    </svg>
+                    POS Printers
+                </a>
+            </div>
+        </header>
+
+        <main class="container">
+            <section class="hero">
+                <h1>Virtual receipt printers</h1>
+                <p>
+                    Create a printer, point your Point of Sale at it, and see every receipt live. Simulate a
+                    cover open, paper out or offline printer to test error handling.
+                </p>
+                <div class="create">
+                    <form id="create-form" novalidate>
+                        <input id="printer-name" class="input" type="text" placeholder="Printer name, e.g. kitchen-1" autocomplete="off" maxlength="40" aria-label="Printer name" />
+                        <button class="btn btn-primary" type="submit">Create printer</button>
+                    </form>
+                    <p class="hint" id="hint">Letters, digits, <code>-</code> and <code>_</code>. The name is part of the printer address, so pick one that is hard to guess.</p>
+                </div>
+                <ul class="printers" id="printer-list" hidden></ul>
+            </section>
+
+            <section class="features">
+                <div class="card">
+                    <h3>Epson ePOS printer</h3>
+                    <p>Speaks ePOS-Print XML on <code>/&lt;name&gt;/cgi-bin/epos/service.cgi</code> and answers with real status bits and error codes.</p>
+                </div>
+                <div class="card">
+                    <h3>Kitchen printer</h3>
+                    <p>Use the same address for preparation printers. Text, barcodes, QR codes, cuts and drawer kicks are rendered.</p>
+                </div>
+                <div class="card">
+                    <h3>IoT thermal printer</h3>
+                    <p>Download a small Odoo module that registers a fake IoT box and printer pointing to this site.</p>
+                </div>
+                <div class="card">
+                    <h3>Download receipts</h3>
+                    <p>Save any receipt as a PNG, copy it to the clipboard, or export the raw XML sent by the POS.</p>
+                </div>
+            </section>
+        </main>
+
+        <template id="printer-template">
+            <li>
+                <span class="icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M6 14h12v8H6z" /></svg>
+                </span>
+                <a href="#"></a>
+                <button class="btn btn-ghost btn-sm btn-danger" type="button" aria-label="Remove printer">Remove</button>
+            </li>
+        </template>
+
+        <script>
+            const NAME_RE = /^[A-Za-z0-9_-]{1,40}$/;
+
+            function getPrinters() {
+                try {
+                    return JSON.parse(localStorage.getItem("printers") || "[]");
+                } catch {
+                    return [];
+                }
+            }
+
+            function savePrinters(printers) {
+                try {
+                    localStorage.setItem("printers", JSON.stringify(printers));
+                } catch {}
+            }
+
+            function render() {
+                const list = document.getElementById("printer-list");
+                const printers = getPrinters();
+                list.replaceChildren();
+                list.hidden = printers.length === 0;
+                const template = document.getElementById("printer-template");
+                printers.forEach((printer) => {
+                    const item = template.content.firstElementChild.cloneNode(true);
+                    const link = item.querySelector("a");
+                    link.href = "/printer/" + encodeURIComponent(printer.name);
+                    link.textContent = printer.name;
+                    item.querySelector("button").addEventListener("click", () => {
+                        savePrinters(getPrinters().filter((p) => p.name !== printer.name));
+                        render();
+                    });
+                    list.appendChild(item);
+                });
+            }
+
+            document.getElementById("create-form").addEventListener("submit", (event) => {
+                event.preventDefault();
+                const input = document.getElementById("printer-name");
+                const hint = document.getElementById("hint");
+                const name = input.value.trim();
+                if (!NAME_RE.test(name)) {
+                    hint.classList.add("err");
+                    hint.textContent = "Use 1 to 40 letters, digits, - or _ (no spaces).";
+                    input.focus();
+                    return;
+                }
+                const printers = getPrinters().filter((p) => p.name.toLowerCase() !== name.toLowerCase());
+                printers.unshift({ name });
+                savePrinters(printers);
+                window.location.href = "/printer/" + encodeURIComponent(name);
+            });
+
+            render();
+        </script>
+    </body>
+</html>

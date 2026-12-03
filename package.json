@@ -1,0 +1,17 @@
+{
+  "name": "pos-printer-sim",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Virtual Epson ePOS / IoT receipt printer for testing Odoo Point of Sale",
+  "type": "module",
+  "scripts": {
+    "dev": "node dev-server.mjs",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@upstash/redis": "1.41.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

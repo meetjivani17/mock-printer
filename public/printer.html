@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Printer</title>
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="stylesheet" href="/css/app.css" />
+        <link rel="stylesheet" href="/css/printer.css" />
+        <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js" defer></script>
+        <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+        <script type="module" src="/js/printer.js"></script>
+    </head>
+    <body>
+        <header class="topbar">
+            <div class="container">
+                <a class="brand" href="/" aria-label="All printers">
+                    <svg viewBox="0 0 50 50" aria-hidden="true">
+                        <path d="M9.5 8 6 36h6.019a6.5 6.5 0 0 0 12.962 0H25a6 6 0 0 0 12 0h.019a6.5 6.5 0 0 0 12.962 0H50v-1l-.045-.273a6.231 6.231 0 0 0-.058-.386l-.023-.118-.02-.1-3.797-22.78A4 4 0 0 0 42.112 8H9.5Z" fill="#985184" />
+                        <path d="m14 8-2 28a6 6 0 0 1-12 0v-1l3.494-23.586A4 4 0 0 1 7.451 8H14Zm21 0 2 28a6 6 0 0 1-12 0V8h10Z" fill="#FBB945" />
+                        <path d="M12 36a6 6 0 1 1-12 0h12Zm25 0a6 6 0 0 1-12 0h12Z" fill="#F78613" />
+                        <path d="M12.02 36a6.5 6.5 0 0 0 12.961 0H12.02Zm25 0a6.5 6.5 0 0 0 12.961 0H37.02Z" fill="#712258" />
+                    </svg>
+                </a>
+                <span class="crumb"><a href="/">Printers</a> / <strong id="printer-title"></strong></span>
+                <span class="spacer"></span>
+                <span class="badge" id="status-pill"><span class="dot"></span><span>Connecting…</span></span>
+            </div>
+        </header>
+
+        <div class="banner" id="storage-banner" hidden>
+            <div class="container">
+                No shared storage is configured: on Vercel, receipts posted by the POS may not show up here.
+                Connect an Upstash Redis store to the project (see README).
+            </div>
+        </div>
+
+        <main class="container layout">
+            <aside class="sidebar">
+                <section class="card">
+                    <h2>Connect</h2>
+                    <div class="label">Epson printer IP address</div>
+                    <div class="copy"><code id="epos-address"></code><button class="btn btn-sm" data-copy="epos-address" type="button">Copy</button></div>
+                    <p class="small muted">
+                        In Odoo, set the printer type to <em>Use an Epson printer</em> and paste this address.
+                        <a href="https://www.odoo.com/documentation/latest/applications/sales/point_of_sale/configuration/epos_printers.html" target="_blank" rel="noopener">ePOS setup</a> ·
+                        <a href="https://www.odoo.com/documentation/latest/applications/sales/point_of_sale/restaurant/kitchen_printing.html" target="_blank" rel="noopener">Kitchen printers</a>
+                    </p>
+                    <div class="label">IoT box address</div>
+                    <div class="copy"><code id="iot-address"></code><button class="btn btn-sm" data-copy="iot-address" type="button">Copy</button></div>
+                    <p class="small muted">Needs a wildcard domain on the deployment. Install the module below to register the fake IoT box and printer.</p>
+                    <a class="btn" id="iot-download" href="#" download>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16" /></svg>
+                        Download IoT module
+                    </a>
+                </section>
+
+                <section class="card">
+                    <div class="card-head">
+                        <h2>Printer status</h2>
+                        <label class="switch" title="Power">
+                            <input type="checkbox" id="power" />
+                            <span></span>
+                            <b>Power</b>
+                        </label>
+                    </div>
+                    <div class="presets" role="group" aria-label="Status presets">
+                        <button class="chip" data-preset="ready" type="button">Ready</button>
+                        <button class="chip" data-preset="cover" type="button">Lid open</button>
+                        <button class="chip" data-preset="paper" type="button">Paper out</button>
+                        <button class="chip" data-preset="near" type="button">Paper low</button>
+                        <button class="chip" data-preset="off" type="button">Offline</button>
+                    </div>
+                    <div class="toggles" id="toggles"></div>
+
+                    <div class="field">
+                        <label for="forced-code">Force response error</label>
+                        <select class="input" id="forced-code">
+                            <option value="">None</option>
+                            <option value="EX_TIMEOUT">EX_TIMEOUT: print timeout</option>
+                            <option value="EX_BADPORT">EX_BADPORT: communication port error</option>
+                            <option value="EX_DEVICE_BUSY">EX_DEVICE_BUSY: device busy</option>
+                            <option value="EX_SPOOLER">EX_SPOOLER: print queue full</option>
+                            <option value="EX_ENPC_TIMEOUT">EX_ENPC_TIMEOUT: status check failed</option>
+                            <option value="EPTR_BATTERY_LOW">EPTR_BATTERY_LOW: battery empty</option>
+                            <option value="PrintSystemError">PrintSystemError</option>
+                            <option value="TooManyRequests">TooManyRequests</option>
+                            <option value="RequestEntityTooLarge">RequestEntityTooLarge</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="delay">Response delay <span class="muted" id="delay-value">0 s</span></label>
+                        <input type="range" id="delay" min="0" max="8000" step="500" />
+                    </div>
+
+                    <div class="field two">
+                        <div>
+                            <label for="devid">Device ID</label>
+                            <input class="input" id="devid" maxlength="40" />
+                        </div>
+                        <div>
+                            <label>Paper</label>
+                            <div class="segmented" role="radiogroup" aria-label="Paper width">
+                                <button type="button" data-paper="80" role="radio">80 mm</button>
+                                <button type="button" data-paper="58" role="radio">58 mm</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="response" aria-live="polite">
+                        <div class="small muted">Next response</div>
+                        <code id="response-preview"></code>
+                    </div>
+                </section>
+            </aside>
+
+            <section class="feed-col">
+                <div class="toolbar">
+                    <button class="btn btn-primary" id="test-print" type="button">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M6 14h12v8H6z" /></svg>
+                        Test print
+                    </button>
+                    <span class="spacer"></span>
+                    <label class="switch small">
+                        <input type="checkbox" id="sound" />
+                        <span></span>
+                        <b>Sound</b>
+                    </label>
+                    <button class="btn btn-ghost btn-danger" id="clear" type="button">Clear history</button>
+                </div>
+
+                <div id="empty" class="empty">
+                    <div class="ripple" aria-hidden="true"><div></div><div></div></div>
+                    <h3>Waiting for receipts…</h3>
+                    <p class="muted">Print from the POS, or press <strong>Test print</strong>. New receipts appear here live.</p>
+                </div>
+                <div id="feed" class="feed"></div>
+            </section>
+        </main>
+
+        <template id="job-template">
+            <article class="job">
+                <header class="job-head">
+                    <span class="badge kind"></span>
+                    <span class="badge result"></span>
+                    <span class="spacer"></span>
+                    <time class="small muted"></time>
+                </header>
+                <div class="job-notes"></div>
+                <div class="paper-wrap"><div class="paper"></div></div>
+                <footer class="job-actions">
+                    <button class="btn btn-sm" data-action="png" type="button">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16" /></svg>
+                        Download image
+                    </button>
+                    <button class="btn btn-sm" data-action="copy" type="button">Copy image</button>
+                    <button class="btn btn-sm" data-action="xml" type="button">Download XML</button>
+                    <button class="btn btn-sm btn-ghost" data-action="source" type="button" aria-expanded="false">View source</button>
+                </footer>
+                <pre class="source" hidden></pre>
+            </article>
+        </template>
+
+        <div class="toasts" id="toasts" aria-live="polite"></div>
+    </body>
+</html>
